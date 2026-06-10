@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Notable changes to the `alacritty_terminal` crate are documented in its
 [CHANGELOG](./alacritty_terminal/CHANGELOG.md).
 
+## 0.18.0-dev
+
+### Added
+
+- Confirmation prompt before closing a window while a process is running (`window.confirm_close`)
+
 ## 0.17.0
 
 ### Packaging

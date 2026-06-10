@@ -107,6 +107,12 @@ pub trait ActionContext<T: EventListener> {
     fn reset_font_size(&mut self) {}
     fn pop_message(&mut self) {}
     fn message(&self) -> Option<&Message>;
+    fn request_close(&mut self) {}
+    fn cancel_close(&mut self) {}
+    fn close_confirm_active(&self) -> bool {
+        self.message().and_then(Message::target).map(String::as_str)
+            == Some(message_bar::CLOSE_CONFIRM_TARGET)
+    }
     fn config(&self) -> &UiConfig;
     #[cfg(target_os = "macos")]
     fn event_loop(&self) -> &ActiveEventLoop;
@@ -343,10 +349,7 @@ impl<T: EventListener> Execute<T> for Action {
             #[cfg(not(target_os = "macos"))]
             Action::Hide => ctx.window().set_visible(false),
             Action::Minimize => ctx.window().set_minimized(true),
-            Action::Quit => {
-                ctx.window().hold = false;
-                ctx.terminal_mut().exit();
-            },
+            Action::Quit => ctx.request_close(),
             Action::IncreaseFontSize => ctx.change_font_size(FONT_SIZE_STEP),
             Action::DecreaseFontSize => ctx.change_font_size(-FONT_SIZE_STEP),
             Action::ResetFontSize => ctx.reset_font_size(),

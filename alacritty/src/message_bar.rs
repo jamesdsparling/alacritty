@@ -7,6 +7,7 @@ use alacritty_terminal::grid::Dimensions;
 use crate::display::SizeInfo;
 
 pub const CLOSE_BUTTON_TEXT: &str = "[X]";
+pub const CLOSE_CONFIRM_TARGET: &str = "close_confirm";
 const CLOSE_BUTTON_PADDING: usize = 1;
 const MIN_FREE_LINES: usize = 3;
 const TRUNCATED_MESSAGE: &str = "[MESSAGE TRUNCATED]";
@@ -182,6 +183,12 @@ impl MessageBuffer {
         self.messages.push_back(message);
     }
 
+    /// Add a new message to the front of the queue.
+    #[inline]
+    pub fn push_front(&mut self, message: Message) {
+        self.messages.push_front(message);
+    }
+
     /// Check whether the message is already queued in the message bar.
     #[inline]
     pub fn is_queued(&self, message: &Message) -> bool {
@@ -205,6 +212,25 @@ mod tests {
         let lines = message_buffer.message().unwrap().text(&size);
 
         assert_eq!(lines, vec![String::from("a   [X]")]);
+    }
+
+    #[test]
+    fn push_front_displays_first() {
+        let mut message_buffer = MessageBuffer::default();
+        message_buffer.push(Message::new("back".into(), MessageType::Error));
+        message_buffer.push_front(Message::new("front".into(), MessageType::Warning));
+
+        assert_eq!(
+            message_buffer.message(),
+            Some(&Message::new("front".into(), MessageType::Warning))
+        );
+
+        message_buffer.pop();
+
+        assert_eq!(
+            message_buffer.message(),
+            Some(&Message::new("back".into(), MessageType::Error))
+        );
     }
 
     #[test]

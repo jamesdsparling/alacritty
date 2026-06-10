@@ -65,12 +65,16 @@ pub struct WindowConfig {
 
     /// Window level.
     pub level: WindowLevel,
+
+    /// Confirm window close while a process is running in the terminal.
+    pub confirm_close: bool,
 }
 
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
             dynamic_title: true,
+            confirm_close: true,
             blur: Default::default(),
             embed: Default::default(),
             padding: Default::default(),

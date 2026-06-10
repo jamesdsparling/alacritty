@@ -207,6 +207,14 @@ This section documents the *[window]* table of the configuration file.
 
 	Default: _"Normal"_
 
+*confirm_close* = _true_ | _false_
+
+	Show a confirmation prompt before closing the window while a process
+	other than the shell is running in the terminal. Press _y_ to close, _n_
+	or _Escape_ to cancel. Has no effect on Windows.
+
+	Default: _true_
+
 Example:
 	*[window]*++
 padding = { x = _3_, y = _3_ }++

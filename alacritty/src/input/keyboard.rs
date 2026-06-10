@@ -28,6 +28,23 @@ impl<T: EventListener, A: ActionContext<T>> Processor<T, A> {
         let mode = *self.ctx.terminal().mode();
         let mods = self.ctx.modifiers().state();
 
+        // Swallow all input except y/n/Esc while close confirmation is pending.
+        if self.ctx.close_confirm_active() {
+            if key.state == ElementState::Pressed
+                && !mods.control_key()
+                && !mods.alt_key()
+                && !mods.super_key()
+            {
+                match key.logical_key.as_ref() {
+                    Key::Character(c) if c.eq_ignore_ascii_case("y") => self.ctx.request_close(),
+                    Key::Character(c) if c.eq_ignore_ascii_case("n") => self.ctx.cancel_close(),
+                    Key::Named(NamedKey::Escape) => self.ctx.cancel_close(),
+                    _ => (),
+                }
+            }
+            return;
+        }
+
         if key.state == ElementState::Released {
             if self.ctx.inline_search_state().char_pending {
                 self.ctx.window().set_ime_inhibitor(ImeInhibitor::VI, false);

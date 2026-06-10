@@ -50,16 +50,16 @@ use crate::cli::{Options as CliOptions, WindowOptions};
 use crate::clipboard::Clipboard;
 use crate::config::ui_config::{HintAction, HintInternalAction};
 use crate::config::{self, UiConfig};
-#[cfg(not(windows))]
-use crate::daemon::foreground_process_path;
 use crate::daemon::spawn_daemon;
+#[cfg(not(windows))]
+use crate::daemon::{foreground_process_path, foreground_process_running};
 use crate::display::color::Rgb;
 use crate::display::hint::HintMatch;
 use crate::display::window::{ImeInhibitor, Window};
 use crate::display::{Display, Preedit, SizeInfo};
 use crate::input::{self, ActionContext as _, FONT_SIZE_STEP};
 use crate::logging::{LOG_TARGET_CONFIG, LOG_TARGET_WINIT};
-use crate::message_bar::{Message, MessageBuffer};
+use crate::message_bar::{CLOSE_CONFIRM_TARGET, Message, MessageBuffer, MessageType};
 #[cfg(unix)]
 use crate::polling::ipc::{self, SocketReply};
 use crate::scheduler::{Scheduler, TimerId, Topic};
@@ -939,6 +939,35 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
         if !self.message_buffer.is_empty() {
             self.display.pending_update.dirty = true;
             self.message_buffer.pop();
+        }
+    }
+
+    fn request_close(&mut self) {
+        #[cfg(not(windows))]
+        let job_running = foreground_process_running(self.master_fd, self.shell_pid);
+        #[cfg(windows)]
+        let job_running = false;
+
+        // Close immediately when the prompt is already up, confirmation is disabled, or
+        // nothing other than the shell is running.
+        if self.close_confirm_active() || !self.config.window.confirm_close || !job_running {
+            self.window().hold = false;
+            self.terminal.exit();
+            return;
+        }
+
+        let mut message = Message::new(
+            String::from("A process is still running; close this window? (y/n)"),
+            MessageType::Warning,
+        );
+        message.set_target(CLOSE_CONFIRM_TARGET.into());
+        self.message_buffer.push_front(message);
+        self.display.pending_update.dirty = true;
+    }
+
+    fn cancel_close(&mut self) {
+        if self.close_confirm_active() {
+            self.pop_message();
         }
     }
 
@@ -1937,11 +1966,7 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
             },
             WinitEvent::WindowEvent { event, .. } => {
                 match event {
-                    WindowEvent::CloseRequested => {
-                        // User asked to close the window, so no need to hold it.
-                        self.ctx.window().hold = false;
-                        self.ctx.terminal.exit();
-                    },
+                    WindowEvent::CloseRequested => self.ctx.request_close(),
                     WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                         let old_scale_factor =
                             mem::replace(&mut self.ctx.window().scale_factor, scale_factor);
@@ -2017,6 +2042,11 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
                     },
                     WindowEvent::Ime(ime) => match ime {
                         Ime::Commit(text) => {
+                            // Don't leak IME input to the PTY while close confirmation is pending.
+                            if self.ctx.close_confirm_active() {
+                                return;
+                            }
+
                             *self.ctx.dirty = true;
                             // Don't use bracketed paste for single char input.
                             self.ctx.paste(&text, text.chars().count() > 1);

@@ -165,3 +165,10 @@ pub fn foreground_process_path(
         Ok(PathBuf::from(foreground_path))
     }
 }
+
+/// Check whether a process other than the shell is in the PTY's foreground.
+#[cfg(not(windows))]
+pub fn foreground_process_running(master_fd: RawFd, shell_pid: u32) -> bool {
+    let pgrp = unsafe { libc::tcgetpgrp(master_fd) };
+    pgrp >= 0 && pgrp != shell_pid as pid_t
+}
